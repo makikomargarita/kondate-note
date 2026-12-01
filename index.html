@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>こんだてノート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+</head>
+<body>
+<style>
+/* Layout: one narrow phone-first column; four views (family / today / menu / feedback) switched by the step bar, with an edit sheet that slides over */
+:root {
+  --bg: #F4F6F2;
+  --surface: #FFFFFF;
+  --fg: #1E2922;
+  --muted: #5C6A61;
+  --line: #DAE1D8;
+  --chip: #ECF0EA;
+  --accent: #2E6A4D;
+  --accent-soft: #E1EEE5;
+  --on-accent: #FFFFFF;
+  --warn: #B0432C;
+  --warn-soft: #F7E5DF;
+  --shadow: 0 1px 2px rgba(30,41,34,.06), 0 4px 16px rgba(30,41,34,.06);
+  --font-display: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131915; --surface: #1B231E; --fg: #E5ECE6; --muted: #9AA89F; --line: #2D3832;
+    --chip: #232E28; --accent: #7DC4A0; --accent-soft: #22372B; --on-accent: #0E1912;
+    --warn: #F08C75; --warn-soft: #3A231E; --shadow: 0 1px 2px rgba(0,0,0,.3);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131915; --surface: #1B231E; --fg: #E5ECE6; --muted: #9AA89F; --line: #2D3832;
+  --chip: #232E28; --accent: #7DC4A0; --accent-soft: #22372B; --on-accent: #0E1912;
+  --warn: #F08C75; --warn-soft: #3A231E; --shadow: 0 1px 2px rgba(0,0,0,.3);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.7;
+}
+.wrap {
+  max-width: 560px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 64px;
+  display: flex; flex-direction: column; gap: 20px;
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.35; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.1rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0; }
+.muted { color: var(--muted); font-size: .88rem; }
+.hint { font-family: var(--font-body); font-weight: 400; font-size: .8rem; color: var(--muted); }
+
+/* brand + steps */
+.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.brand b { font-family: var(--font-display); font-size: 1.15rem; color: var(--accent); }
+.brand span { font-size: .75rem; color: var(--muted); }
+.steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; font-size: .8rem; }
+.steps li { flex: 1; border-radius: 8px; background: var(--chip); color: var(--muted); text-align: center; line-height: 1.4; }
+.steps a { color: inherit; text-decoration: none; display: block; padding: 6px 8px; border-radius: 8px; }
+.steps li[aria-current="step"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.steps li:not([aria-current]) a:hover { background: var(--accent-soft); }
+.steps small { display: block; font-size: .7rem; opacity: .85; }
+
+.view { display: flex; flex-direction: column; gap: 20px; }
+.sample { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; font-size: .9rem; }
+
+/* welcome */
+.welcome { background: var(--surface); border-radius: 18px; padding: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; }
+.welcome h2 { font-size: 1.3rem; }
+.welcome ol { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 4px; }
+.welcome .row-btns .btn { flex: 1 1 200px; }
+
+/* summary */
+.summary { background: var(--surface); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
+.portion { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.portion strong { font-family: var(--font-display); font-size: 2rem; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1; }
+.alert { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 12px; font-size: .9rem; font-weight: 500; }
+
+/* member list */
+.list { display: flex; flex-direction: column; gap: 10px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.card-head { display: flex; align-items: center; gap: 12px; }
+.avatar { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; }
+.who { flex: 1; min-width: 0; }
+.who .meta { color: var(--muted); font-size: .85rem; }
+.each { flex: none; text-align: right; line-height: 1.2; }
+.each strong { display: block; font-family: var(--font-display); font-size: 1.35rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.each span { font-size: .72rem; color: var(--muted); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: .78rem; padding: 2px 9px; border-radius: 999px; background: var(--chip); }
+.tag.warn { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+.card-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+.confirm { font-size: .88rem; color: var(--warn); margin-right: auto; }
+
+/* buttons */
+button { font: inherit; cursor: pointer; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 7px 14px; border-radius: 10px; font-size: .88rem; }
+.btn:hover { border-color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+.btn.danger { color: var(--warn); border-color: var(--warn); }
+.btn.big { width: 100%; padding: 13px; font-size: 1rem; border-radius: 12px; }
+.btn.add { border: 2px dashed var(--line); background: transparent; color: var(--accent); font-weight: 700; }
+.btn.add:hover { border-color: var(--accent); }
+.btn.link { border: 0; background: transparent; color: var(--muted); text-decoration: underline; padding: 4px; }
+a.btn { text-decoration: none; display: inline-block; text-align: center; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* panels */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.panel a { color: var(--accent); }
+.addrow { display: flex; gap: 8px; }
+.addrow input { flex: 1; min-width: 0; }
+.tag.removable { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; font-size: .88rem; background: var(--accent-soft); }
+.tag.removable button { border: 0; background: transparent; color: var(--muted); width: 24px; height: 24px; border-radius: 50%; line-height: 1; }
+.tag.removable button:hover { background: var(--surface); color: var(--warn); }
+.sub { display: flex; flex-direction: column; gap: 8px; }
+.sub + .sub { border-top: 1px solid var(--line); padding-top: 12px; }
+.sub .label { font-weight: 700; font-size: .9rem; }
+details.preview { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+details.preview summary { cursor: pointer; font-weight: 700; }
+details.preview > *:not(summary) { margin-top: 10px; }
+#openGpt { display: flex; justify-content: center; text-align: center; }
+details.preview.inner { background: var(--bg); }
+.prompt { white-space: pre-wrap; word-break: break-all; font-family: var(--font-body); font-size: .85rem; background: var(--chip); border-radius: 10px; padding: 12px; margin: 0; max-height: 320px; overflow: auto; }
+
+/* menu result */
+.result { background: var(--surface); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
+.result .dish-title { font-family: var(--font-display); font-size: 1.3rem; line-height: 1.45; color: var(--accent); }
+.result h3 { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.result ul, .result ol { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 3px; }
+.thinking { color: var(--muted); display: flex; align-items: center; gap: 10px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; }
+@media (prefers-reduced-motion: no-preference) { .dot { animation: pulse 1.2s ease-in-out infinite; } @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } } }
+.rate { display: flex; flex-direction: column; gap: 8px; }
+.history { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .88rem; }
+.history li { display: flex; gap: 10px; justify-content: space-between; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+.history li span:first-child { min-width: 0; }
+.history .r { flex: none; color: var(--muted); }
+
+/* sheet & forms */
+.sheet-bg { position: fixed; inset: 0; background: rgba(10,16,12,.45); z-index: 20; }
+.sheet { position: fixed; inset: auto 0 0 0; z-index: 21; max-height: 92%; overflow-y: auto;
+  background: var(--bg); border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+@media (min-width: 640px) { .sheet { inset: 4% auto auto 50%; transform: translateX(-50%); width: 560px; border-radius: 20px; } }
+.sheet-inner { padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); padding-block: 18px 22px; display: flex; flex-direction: column; gap: 18px; }
+.sheet-top { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--bg); padding-block: 4px; z-index: 1; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field > label, .field > .label { font-weight: 700; font-size: .92rem; }
+input[type="text"], select, textarea {
+  font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 12px; width: 100%;
+}
+textarea { min-height: 84px; resize: vertical; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 380px) { .row2 { grid-template-columns: 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 6px 13px; font-size: .88rem; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+.chips.warn .chip[aria-pressed="true"] { background: var(--warn); border-color: var(--warn); color: var(--surface); }
+.note { font-size: .8rem; color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 8px 10px; }
+.error { color: var(--warn); font-size: .85rem; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: .9rem; }
+.check input { margin-top: .35em; }
+footer.foot { display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; border-top: 1px solid var(--line); padding-top: 16px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-size: .9rem; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
+@media (prefers-reduced-motion: no-preference) and (max-width: 639px) { .sheet { animation: up .22s ease-out; } @keyframes up { from { transform: translateY(24px); opacity: .6; } } }
+</style>
+
+<div class="wrap">
+  <div class="brand"><b>こんだてノート</b><span>お試し版 0.1</span></div>
+  <nav>
+    <ol class="steps" aria-label="使い方の流れ">
+      <li data-step="family"><a href="#family">1. 家族<small>最初に1回</small></a></li>
+      <li data-step="today"><a href="#today">2. 今日の条件<small>毎日ここから</small></a></li>
+      <li data-step="menu"><a href="#menu">3. 献立<small>できあがり</small></a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. family ============ -->
+  <section class="view" id="view-family">
+    <div class="welcome" id="welcome" hidden>
+      <h2>こんだてノートへようこそ</h2>
+      <p>夕飯の献立を、家族と今日の都合に合わせて考えるアプリです。レシピサイトで探し回らなくても、タップで条件を選ぶだけで献立が出てきます。</p>
+      <ol>
+        <li>家族を登録する（最初に1回だけ）</li>
+        <li>今日の条件を選ぶ（食べる人、体調、予算、使いたい食材など）</li>
+        <li>献立と作り方が出てくる</li>
+      </ol>
+      <p class="muted">入力した内容は、この端末のブラウザの中だけに保存されます。どこにも送られません。</p>
+      <div class="row-btns">
+        <button type="button" class="btn primary big" id="startOwn">自分の家族を登録して始める</button>
+        <button type="button" class="btn big" id="startSample">見本の家族でまず試してみる</button>
+      </div>
+    </div>
+
+    <header style="display:flex;flex-direction:column;gap:12px">
+      <h1>うちの家族</h1>
+      <p class="muted">食べる人の年代や食べる量、気をつけたいことを登録しておくと、量や味付けを家族に合わせた献立になります。1人暮らしなら自分だけで大丈夫です。</p>
+    </header>
+
+    <div class="sample" id="sampleBanner" hidden>
+      <span>いま入っているのは<strong>見本の家族</strong>です。</span>
+      <button type="button" class="btn" id="clearSample">見本を消す</button>
+    </div>
+
+    <section class="summary" aria-labelledby="sumTitle">
+      <h2 id="sumTitle">家族全体の目安</h2>
+      <div class="portion"><strong id="portion">0</strong><span>人分（大人の量に換算）</span></div>
+      <p class="muted" id="composition"></p>
+      <div class="alert" id="allergyAlert" hidden></div>
+      <div class="tags" id="careTags"></div>
+    </section>
+
+    <section aria-labelledby="listTitle" style="display:flex;flex-direction:column;gap:12px">
+      <h2 id="listTitle">メンバー</h2>
+      <div class="list" id="list"></div>
+      <button type="button" class="btn big add" id="addBtn">＋ 家族を追加する</button>
+    </section>
+
+    <a class="btn primary big" href="#today">次へ：今日の条件を選ぶ</a>
+  </section>
+
+  <!-- ============ 2. today ============ -->
+  <section class="view" id="view-today" hidden>
+    <header style="display:flex;flex-direction:column;gap:12px">
+      <h1>今日の条件</h1>
+      <p class="muted">当てはまるものをタップするだけです。決まっていない項目は空のままで大丈夫です。</p>
+    </header>
+
+    <div class="sample" id="todaySample" hidden>
+      <span>見本として「鶏もも肉がメイン、ほうれん草としめじを使い切りたい日」が入っています。</span>
+    </div>
+
+    <div class="panel">
+      <h2>今日食べる人</h2>
+      <div class="chips" id="t-eaters"></div>
+      <p class="muted" id="t-eatersNote"></p>
+    </div>
+
+    <div class="panel">
+      <h2>体調・気分 <span class="hint">（作る人や家族の、今日の様子）</span></h2>
+      <div class="chips" data-multi="cond"></div>
+    </div>
+
+    <div class="panel">
+      <h2>買い足す分の予算</h2>
+      <div class="chips" data-single="budget"></div>
+      <p class="muted">家にある食材の分は含みません。</p>
+    </div>
+
+    <div class="panel">
+      <h2>メインにする食材 <span class="hint">（決まっていれば）</span></h2>
+      <div class="chips" data-single="main"></div>
+      <input type="text" id="t-mainOther" placeholder="ほかの食材や量（例：豚こま 300g）" autocomplete="off">
+    </div>
+
+    <div class="panel">
+      <h2>使い切りたい食材 <span class="hint">（期限が近いもの、しなびそうな野菜など）</span></h2>
+      <div class="tags" id="t-useList"></div>
+      <div class="addrow">
+        <input type="text" id="t-useInput" placeholder="例：キャベツ 1/4個" autocomplete="off">
+        <button type="button" class="btn primary" id="t-useAdd">追加</button>
+      </div>
+      <div class="chips" id="t-useQuick"></div>
+    </div>
+
+    <div class="panel">
+      <h2>わが家の「簡単」 <span class="hint">（いつもの基準として覚えておきます）</span></h2>
+      <div class="sub"><span class="label">調理時間（全部合わせて）</span><div class="chips" data-single="time"></div></div>
+      <div class="sub"><span class="label">使える道具</span><div class="chips" data-multi="tools"></div></div>
+      <div class="sub"><span class="label">包丁</span><div class="chips" data-single="knife"></div></div>
+      <div class="sub"><span class="label">こうだと助かる</span><div class="chips" data-multi="easy"></div></div>
+      <div class="sub"><span class="label">品数</span><div class="chips" data-single="dishes"></div></div>
+    </div>
+
+    <div class="panel">
+      <h2>ひとこと <span class="hint">（自由に）</span></h2>
+      <input type="text" id="t-note" placeholder="例：昨日は魚だったので今日は肉。和食の気分" autocomplete="off">
+    </div>
+
+    <p class="error" id="makeErr" hidden>今日食べる人を1人以上選んでください。</p>
+    <button type="button" class="btn primary big" id="makeBtn">この条件で献立を考える</button>
+    <button type="button" class="btn link" id="resetToday">今日の条件を空にする（「簡単」の基準は残ります）</button>
+  </section>
+
+  <!-- ============ 3. menu ============ -->
+  <section class="view" id="view-menu" hidden>
+    <header style="display:flex;flex-direction:column;gap:12px">
+      <h1>今日の献立</h1>
+      <div class="tags" id="m-conds"></div>
+    </header>
+
+    <div id="m-empty" class="panel">
+      <p>まだ献立を作っていません。「今日の条件」を選んでから「この条件で献立を考える」を押してください。</p>
+      <a class="btn primary" href="#today">今日の条件を選ぶ</a>
+    </div>
+
+    <div id="m-ai" hidden style="display:flex;flex-direction:column;gap:12px">
+      <div class="result" id="m-result" aria-live="polite"></div>
+      <p class="error" id="m-error" hidden></p>
+      <div class="row-btns">
+        <button type="button" class="btn" id="m-stop" hidden>止める</button>
+        <button type="button" class="btn" id="m-again">別の献立にする</button>
+        <a class="btn" href="#today">条件を変える</a>
+      </div>
+      <p class="note">アレルギーがある方は、材料と調味料の表示を必ずご自身で確認してください。AIの献立は間違えることがあります。</p>
+    </div>
+
+    <div class="panel rate" id="m-rate" hidden>
+      <h2>この献立、どうでしたか？</h2>
+      <p class="muted">押しておくと、次からの献立の「簡単さ」の参考にします。</p>
+      <div class="chips" data-single="rating"></div>
+    </div>
+
+    <details class="preview" id="m-copy">
+      <summary id="m-copySummary">ChatGPTなど、ほかのAIで聞く</summary>
+      <p class="muted" id="m-copyNote">ボタンを押すと、今日の条件が入った状態でChatGPTが開きます。</p>
+      <a class="btn primary big" id="openGpt" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPTで献立を出す</a>
+      <p class="note">条件が入っていなかったときは、入力欄を長押しして「貼り付け」を選んでください（ボタンを押したときに文章もコピーしてあります）。ChatGPTには家族の年代・アレルギー・今日の条件が送られます。名前は送られません。</p>
+      <details class="preview inner">
+        <summary>送る文章を見る・ほかのAIで使う</summary>
+        <pre class="prompt" id="fullPrompt"></pre>
+        <div class="row-btns">
+          <button type="button" class="btn" id="copyFull">文章をコピーする</button>
+          <a class="btn" id="openClaude" href="https://claude.ai/new" target="_blank" rel="noopener">Claudeで開く</a>
+        </div>
+      </details>
+    </details>
+
+    <div class="panel" id="m-historyBox" hidden>
+      <h2>これまでの献立</h2>
+      <ul class="history" id="m-history"></ul>
+    </div>
+  </section>
+
+  <!-- ============ feedback ============ -->
+  <section class="view" id="view-feedback" hidden>
+    <header style="display:flex;flex-direction:column;gap:12px">
+      <h1>感想を送る</h1>
+      <p class="muted">このアプリはお試し版です。使ってみた感想をもとに改良していきます。選んで書いたら、できた文章をコピーして、このアプリを教えてくれた人にLINEやメールで送ってください。</p>
+    </header>
+
+    <div class="panel">
+      <h2>使いやすさ</h2>
+      <div class="chips" data-single="fbEase"></div>
+    </div>
+    <div class="panel">
+      <h2>良かったところ <span class="hint">（いくつでも）</span></h2>
+      <div class="chips" data-multi="fbGood"></div>
+    </div>
+    <div class="panel">
+      <label class="field" for="fb-trouble"><h2>困ったところ・分かりにくかったところ</h2></label>
+      <textarea id="fb-trouble" placeholder="例：使い切りたい食材の入れ方が分かりにくかった"></textarea>
+    </div>
+    <div class="panel">
+      <label class="field" for="fb-wish"><h2>こんな機能がほしい</h2></label>
+      <textarea id="fb-wish" placeholder="例：1週間分まとめて考えてほしい、お弁当にも使いたい"></textarea>
+    </div>
+    <div class="panel">
+      <label class="check"><input type="checkbox" id="fb-family" checked> 家族の人数と年代だけ添える（名前は入りません）</label>
+      <label class="check"><input type="checkbox" id="fb-history" checked> 作った献立の感想（最近5回分）を添える</label>
+    </div>
+
+    <div class="panel">
+      <h2>送る文章</h2>
+      <pre class="prompt" id="fb-text"></pre>
+      <button type="button" class="btn primary big" id="fb-copy">文章をコピーする</button>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="row-btns" style="justify-content:center">
+      <a class="btn" href="#feedback">感想を送る</a>
+      <button type="button" class="btn" id="showWelcome">使い方</button>
+    </div>
+    <div id="wipeBox">
+      <button type="button" class="btn link" id="wipeAsk">この端末に保存した内容をすべて消す</button>
+    </div>
+  </footer>
+</div>
+
+<div class="sheet-bg" id="sheetBg" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <form class="sheet-inner" id="form" novalidate>
+    <div class="sheet-top">
+      <h3 id="sheetTitle">家族を追加</h3>
+      <button type="button" class="btn" id="cancelBtn">閉じる</button>
+    </div>
+
+    <div class="field">
+      <label for="f-name">呼び名 <span class="hint">（例：ゆうた、パパ）</span></label>
+      <input type="text" id="f-name" maxlength="20" autocomplete="off">
+      <span class="error" id="nameErr" hidden>呼び名を入れてください。</span>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label for="f-role">立場</label>
+        <select id="f-role"></select>
+      </div>
+      <div class="field">
+        <label for="f-age">年代</label>
+        <select id="f-age"></select>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label" id="l-sex">性別</span>
+      <div class="chips" data-single="sex" role="group" aria-labelledby="l-sex"></div>
+    </div>
+
+    <div class="field">
+      <span class="label" id="l-amount">食べる量 <span class="hint">（同じ年代の人とくらべて）</span></span>
+      <div class="chips" data-single="amount" role="group" aria-labelledby="l-amount"></div>
+    </div>
+
+    <div class="field">
+      <span class="label" id="l-traits">気をつけたいこと <span class="hint">（いくつでも）</span></span>
+      <div class="chips" data-multi="traits" role="group" aria-labelledby="l-traits"></div>
+    </div>
+
+    <div class="field">
+      <label for="f-dislikes">苦手な食べもの <span class="hint">（なるべく避けたいもの）</span></label>
+      <input type="text" id="f-dislikes" placeholder="例：ピーマン、しいたけ" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <span class="label" id="l-allergy">アレルギー <span class="hint">（絶対に使わないもの）</span></span>
+      <div class="chips warn" data-multi="allergies" role="group" aria-labelledby="l-allergy"></div>
+      <input type="text" id="f-allergyOther" placeholder="その他（例：キウイ、大豆）" autocomplete="off">
+      <p class="note">AIの献立は間違えることがあります。アレルギーがある方は、材料と調味料の表示を必ずご自身で確認してください。</p>
+    </div>
+
+    <button type="submit" class="btn primary big" id="saveBtn">登録する</button>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+/* ---------- master data ---------- */
+const ROLES = ['自分','夫','妻','パートナー','息子','娘','父','母','義父','義母','祖父','祖母','その他'];
+// [key, label, portion factor, group]
+const AGES = [
+  ['baby','乳児（0〜1歳）',0.2,'child'],
+  ['toddler','幼児（2〜5歳）',0.5,'child'],
+  ['elemLow','小学生（1〜3年）',0.7,'child'],
+  ['elemHigh','小学生（4〜6年）',0.9,'child'],
+  ['jhs','中学生',1.0,'teen'],
+  ['hs','高校生',1.1,'teen'],
+  ['20s','20代',1.0,'adult'],['30s','30代',1.0,'adult'],['40s','40代',1.0,'adult'],
+  ['50s','50代',0.95,'adult'],['60s','60代',0.9,'adult'],['70s','70代',0.85,'adult'],
+  ['80s','80代',0.75,'adult'],['90s','90代以上',0.7,'adult']
+];
+const SEXES = [['f','女性',0.9],['m','男性',1.1],['n','答えない',1.0]];
+const AMOUNTS = [['less','少なめ',0.8],['normal','ふつう',1.0],['more','多め',1.25],['most','かなり多め',1.5],['huge','大人2人分くらい',1.8]];
+const TRAITS = ['運動部・スポーツをしている','タンパク質多め','減塩したい','やわらかめがいい','小さく切ってほしい','辛いものが苦手','野菜が苦手','脂っこいものは控えめ','糖質控えめ','ダイエット中','好き嫌いが多い'];
+const ALLERGIES = ['卵','乳','小麦','えび','かに','そば','落花生','くるみ'];
+
+const CONDS = ['元気','疲れている','くたくた','胃が重い・食欲がない','風邪気味','暑くてさっぱりしたい','寒くて温まりたい','野菜が足りていない','がっつり食べたい'];
+const BUDGETS = ['〜500円','〜1000円','〜1500円','〜2000円','気にしない','買い物に行かない（家にあるもので）'];
+const MAINS = ['決めていない','鶏もも肉','鶏むね肉','ささみ','手羽','豚こま','豚バラ','豚ロース','ひき肉','牛こま','鮭','さば','ぶり','たら','あじ','えび','いか','豆腐','厚揚げ','卵','ツナ缶'];
+const USE_QUICK = ['キャベツ','白菜','レタス','ほうれん草','小松菜','水菜','もやし','大根','にんじん','玉ねぎ','じゃがいも','なす','トマト','きのこ','豆腐','油揚げ','卵','牛乳','ちくわ','ハム・ベーコン'];
+const TIMES = ['15分','20分','30分','45分','1時間'];
+const TOOLS = ['電子レンジ','フライパン','鍋','トースター・グリル','炊飯器','電気圧力鍋'];
+const KNIVES = ['使いたくない','少しならOK','気にしない'];
+const EASY = ['洗い物を少なく','調味料は家にある基本のものだけ','下ごしらえが少ない','揚げ物はしない','明日のお弁当にも回したい'];
+const DISHES = ['主菜だけ','主菜＋副菜','主菜＋副菜＋汁物','丼・麺など一品で'];
+const RATINGS = ['作りやすかった','ちょうどよかった','ちょっと大変だった','作らなかった'];
+const FB_EASE = ['とても使いやすい','まあまあ','使いにくい'];
+const FB_GOOD = ['献立を考える手間が減った','家族に合わせてくれる','使い切りに役立った','予算内でできた','作り方が分かりやすい','おいしかった'];
+
+const SAMPLE = [
+  { id:'s1', sample:true, name:'わたし', role:'自分', age:'40s', sex:'f', amount:'normal', traits:['脂っこいものは控えめ'], dislikes:'', allergies:[], allergyOther:'' },
+  { id:'s2', sample:true, name:'夫', role:'夫', age:'40s', sex:'m', amount:'more', traits:['減塩したい'], dislikes:'セロリ', allergies:[], allergyOther:'' },
+  { id:'s3', sample:true, name:'ゆうた', role:'息子', age:'hs', sex:'m', amount:'most', traits:['運動部・スポーツをしている','タンパク質多め'], dislikes:'', allergies:['えび'], allergyOther:'' },
+  { id:'s4', sample:true, name:'みお', role:'娘', age:'elemLow', sex:'f', amount:'normal', traits:['辛いものが苦手','野菜が苦手'], dislikes:'ピーマン', allergies:[], allergyOther:'' }
+];
+const clone = o => JSON.parse(JSON.stringify(o));
+const EMPTY_TODAY = { absent: [], cond: [], budget: '', main: '決めていない', mainOther: '', use: [], note: '', sample: false };
+const SAMPLE_TODAY = { absent: [], cond: ['疲れている'], budget: '〜1000円', main: '鶏もも肉', mainOther: '', use: ['ほうれん草（半束）','しめじ'], note: '', sample: true };
+const DEFAULT_EASY = { time: '30分', tools: ['電子レンジ','フライパン','鍋'], knife: '少しならOK', easy: ['洗い物を少なく'], dishes: '主菜＋副菜＋汁物' };
+
+/* ---------- state ---------- */
+const KEY = 'kondate-family-v1';
+function freshState() {
+  return { members: clone(SAMPLE), today: clone(SAMPLE_TODAY), easy: clone(DEFAULT_EASY), history: [], welcomed: false };
+}
+function load() {
+  let s = null;
+  try { const raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch (e) {}
+  if (!s) return freshState();
+  // Older saves had no welcome flag, history or sample markers
+  if (s.isSample) s.members.forEach(m => { if (/^s\d$/.test(m.id)) m.sample = true; });
+  delete s.isSample;
+  s.today = s.today || clone(EMPTY_TODAY);
+  s.easy = s.easy || clone(DEFAULT_EASY);
+  s.history = s.history || [];
+  if (s.welcomed === undefined) s.welcomed = true;
+  return s;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+let state = load();
+let editingId = null;
+let confirmingId = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ageOf = k => AGES.find(a => a[0] === k) || AGES[8];
+const sexOf = k => SEXES.find(s => s[0] === k) || SEXES[2];
+const amountOf = k => AMOUNTS.find(a => a[0] === k) || AMOUNTS[1];
+const allergyList = m => [...m.allergies, ...m.allergyOther.split(/[、,，\s]+/).filter(Boolean)];
+const half = n => Math.round(n * 2) / 2;
+
+function portionOf(m) {
+  const age = ageOf(m.age);
+  // Sex difference only applies from junior high upward
+  const sexF = age[3] === 'child' ? 1 : sexOf(m.sex)[2];
+  return age[2] * sexF * amountOf(m.amount)[2];
+}
+
+/* ---------- chips ---------- */
+function chipGroup(name, options, multi) {
+  const box = document.querySelector(`[data-${multi ? 'multi' : 'single'}="${name}"]`);
+  box.innerHTML = options.map(o => {
+    const [v, t] = Array.isArray(o) ? o : [o, o];
+    return `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="false">${esc(t)}</button>`;
+  }).join('');
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    if (multi) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    else box.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === b ? 'true' : 'false'));
+  });
+}
+function setChips(name, values, multi) {
+  const set = new Set([].concat(values));
+  document.querySelectorAll(`[data-${multi ? 'multi' : 'single'}="${name}"] .chip`)
+    .forEach(c => c.setAttribute('aria-pressed', set.has(c.dataset.v) ? 'true' : 'false'));
+}
+function getChips(name, multi) {
+  const v = [...document.querySelectorAll(`[data-${multi ? 'multi' : 'single'}="${name}"] .chip[aria-pressed="true"]`)].map(c => c.dataset.v);
+  return multi ? v : v[0];
+}
+chipGroup('sex', SEXES, false);
+chipGroup('amount', AMOUNTS, false);
+chipGroup('traits', TRAITS, true);
+chipGroup('allergies', ALLERGIES, true);
+chipGroup('cond', CONDS, true);
+chipGroup('budget', BUDGETS, false);
+chipGroup('main', MAINS, false);
+chipGroup('time', TIMES, false);
+chipGroup('tools', TOOLS, true);
+chipGroup('knife', KNIVES, false);
+chipGroup('easy', EASY, true);
+chipGroup('dishes', DISHES, false);
+chipGroup('rating', RATINGS, false);
+chipGroup('fbEase', FB_EASE, false);
+chipGroup('fbGood', FB_GOOD, true);
+
+/* ---------- 1. family ---------- */
+function renderFamily() {
+  const ms = state.members;
+  $('welcome').hidden = state.welcomed;
+  $('sampleBanner').hidden = !ms.some(m => m.sample);
+
+  const total = ms.reduce((s, m) => s + portionOf(m), 0);
+  $('portion').textContent = String(half(total));
+  const adults = ms.filter(m => ageOf(m.age)[3] === 'adult').length;
+  $('composition').textContent = ms.length
+    ? `${ms.length}人（大人${adults}人・子ども${ms.length - adults}人）。各カードの「◯人分」を合計し、0.5きざみにまとめた数字です。量が合わないときは、その人の「食べる量」を変えてください。`
+    : 'まだ誰も登録されていません。';
+
+  const allergyLines = ms.filter(m => allergyList(m).length).map(m => `${allergyList(m).join('・')}（${m.name}）`);
+  $('allergyAlert').hidden = !allergyLines.length;
+  $('allergyAlert').textContent = allergyLines.length ? `使わない食材：${allergyLines.join('、')}` : '';
+
+  const care = {};
+  ms.forEach(m => m.traits.forEach(t => (care[t] = care[t] || []).push(m.name)));
+  $('careTags').innerHTML = Object.entries(care).map(([t, names]) => `<span class="tag">${esc(t)}：${esc(names.join('・'))}</span>`).join('');
+
+  $('list').innerHTML = ms.map(m => {
+    const age = ageOf(m.age);
+    const al = allergyList(m);
+    const sexLabel = m.sex === 'n' ? '' : '・' + sexOf(m.sex)[1];
+    const tags = [
+      `<span class="tag">量：${amountOf(m.amount)[1]}</span>`,
+      ...m.traits.map(t => `<span class="tag">${esc(t)}</span>`),
+      m.dislikes ? `<span class="tag">苦手：${esc(m.dislikes)}</span>` : '',
+      al.length ? `<span class="tag warn">アレルギー：${esc(al.join('・'))}</span>` : ''
+    ].join('');
+    const actions = confirmingId === m.id
+      ? `<span class="confirm">${esc(m.name)}さんを削除しますか？</span>
+         <button type="button" class="btn" data-act="keep" data-id="${m.id}">やめる</button>
+         <button type="button" class="btn danger" data-act="del" data-id="${m.id}">削除する</button>`
+      : `<button type="button" class="btn" data-act="ask" data-id="${m.id}">削除</button>
+         <button type="button" class="btn primary" data-act="edit" data-id="${m.id}">編集</button>`;
+    return `<article class="card">
+      <div class="card-head">
+        <div class="avatar" aria-hidden="true">${esc(m.name.slice(0, 1))}</div>
+        <div class="who"><h3>${esc(m.name)}</h3><div class="meta">${esc(m.role)}・${age[1]}${sexLabel}</div></div>
+        <div class="each"><strong>${portionOf(m).toFixed(1)}</strong><span>人分</span></div>
+      </div>
+      <div class="tags">${tags}</div>
+      <div class="card-actions">${actions}</div>
+    </article>`;
+  }).join('') || '<p class="muted">「家族を追加する」から、食べる人を登録してください。</p>';
+}
+
+function familyText(ms) {
+  const lines = ['【食べる人】'];
+  ms.forEach(m => {
+    const sex = m.sex === 'n' ? '' : '・' + sexOf(m.sex)[1];
+    let l = `・${m.name}（${m.role}／${ageOf(m.age)[1]}${sex}）食べる量：${amountOf(m.amount)[1]}`;
+    if (m.traits.length) l += `／${m.traits.join('、')}`;
+    if (m.dislikes) l += `／苦手：${m.dislikes}`;
+    lines.push(l);
+  });
+  lines.push('', `【量の目安】大人の量に換算して約${half(ms.reduce((s, m) => s + portionOf(m), 0))}人分`);
+  const al = ms.filter(m => allergyList(m).length);
+  if (al.length) {
+    lines.push('', '【アレルギー（絶対に使わない。加工品・調味料に含まれるものも避ける）】');
+    al.forEach(m => lines.push(`・${m.name}：${allergyList(m).join('、')}`));
+  }
+  lines.push('', '【お願い】献立は家族みんなで同じものを基本にして、量の調整・取り分け（辛味を入れる前に取り分けるなど）・やわらかく煮るなどの工夫で、それぞれに合わせてください。');
+  return lines.join('\n');
+}
+
+/* sheet */
+fillSelect($('f-role'), ROLES.map(r => [r, r]));
+fillSelect($('f-age'), AGES.map(a => [a[0], a[1]]));
+function fillSelect(el, opts) { el.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); }
+
+function openSheet(id) {
+  editingId = id;
+  const m = state.members.find(x => x.id === id) ||
+    { name:'', role: state.members.length ? 'その他' : '自分', age:'40s', sex:'n', amount:'normal', traits:[], dislikes:'', allergies:[], allergyOther:'' };
+  $('sheetTitle').textContent = id ? `${m.name}さんを編集` : '家族を追加';
+  $('saveBtn').textContent = id ? '変更を保存する' : '登録する';
+  $('f-name').value = m.name;
+  $('f-role').value = m.role;
+  $('f-age').value = m.age;
+  $('f-dislikes').value = m.dislikes;
+  $('f-allergyOther').value = m.allergyOther;
+  setChips('sex', m.sex, false);
+  setChips('amount', m.amount, false);
+  setChips('traits', m.traits, true);
+  setChips('allergies', m.allergies, true);
+  $('nameErr').hidden = true;
+  $('sheet').hidden = false; $('sheetBg').hidden = false;
+  $('sheet').scrollTop = 0;
+  $('f-name').focus();
+}
+function closeSheet() { $('sheet').hidden = true; $('sheetBg').hidden = true; $('addBtn').focus(); }
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('f-name').value.trim();
+  if (!name) { $('nameErr').hidden = false; $('f-name').focus(); return; }
+  const data = {
+    name, role: $('f-role').value, age: $('f-age').value,
+    sex: getChips('sex', false) || 'n', amount: getChips('amount', false) || 'normal',
+    traits: getChips('traits', true), dislikes: $('f-dislikes').value.trim(),
+    allergies: getChips('allergies', true), allergyOther: $('f-allergyOther').value.trim()
+  };
+  if (editingId) Object.assign(state.members.find(m => m.id === editingId), data);
+  else state.members.push({ id: 'm' + Date.now(), ...data });
+  save(); renderFamily(); closeSheet();
+  toast(editingId ? `${name}さんの内容を保存しました` : `${name}さんを登録しました`);
+});
+$('addBtn').addEventListener('click', () => openSheet(null));
+$('cancelBtn').addEventListener('click', closeSheet);
+$('sheetBg').addEventListener('click', closeSheet);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
+
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const id = b.dataset.id;
+  if (b.dataset.act === 'edit') openSheet(id);
+  if (b.dataset.act === 'ask') { confirmingId = id; renderFamily(); }
+  if (b.dataset.act === 'keep') { confirmingId = null; renderFamily(); }
+  if (b.dataset.act === 'del') {
+    const m = state.members.find(x => x.id === id);
+    state.members = state.members.filter(x => x.id !== id);
+    state.today.absent = state.today.absent.filter(x => x !== id);
+    confirmingId = null; save(); renderFamily(); toast(`${m.name}さんを削除しました`);
+  }
+});
+
+function clearSamples() {
+  state.members = state.members.filter(m => !m.sample);
+  if (state.today.sample) state.today = clone(EMPTY_TODAY);
+  state.today.absent = [];
+}
+$('clearSample').addEventListener('click', () => { clearSamples(); save(); renderFamily(); toast('見本を消しました'); });
+$('startOwn').addEventListener('click', () => {
+  clearSamples(); state.welcomed = true; save(); renderFamily(); openSheet(null);
+});
+$('startSample').addEventListener('click', () => {
+  state.welcomed = true; save(); renderFamily(); toast('見本の家族で試せます。準備ができたら「見本を消す」を押してください');
+});
+$('showWelcome').addEventListener('click', () => {
+  state.welcomed = false; renderFamily();
+  if (location.hash !== '#family') location.hash = 'family'; else window.scrollTo(0, 0);
+});
+
+/* ---------- 2. today ---------- */
+function renderToday() {
+  const t = state.today, ez = state.easy, ms = state.members;
+  $('todaySample').hidden = !t.sample;
+  $('t-eaters').innerHTML = ms.map(m =>
+    `<button type="button" class="chip" data-id="${m.id}" aria-pressed="${!t.absent.includes(m.id)}">${esc(m.name)}</button>`).join('');
+  $('t-eatersNote').innerHTML = ms.length
+    ? '今日いない人はタップして外してください。'
+    : '家族がまだ登録されていません。<a href="#family">家族を登録する</a>';
+  setChips('cond', t.cond, true);
+  setChips('budget', t.budget, false);
+  setChips('main', t.main, false);
+  $('t-mainOther').value = t.mainOther;
+  $('t-note').value = t.note;
+  setChips('time', ez.time, false);
+  setChips('tools', ez.tools, true);
+  setChips('knife', ez.knife, false);
+  setChips('easy', ez.easy, true);
+  setChips('dishes', ez.dishes, false);
+  renderUse();
+}
+function renderUse() {
+  const use = state.today.use;
+  $('t-useList').innerHTML = use.map((u, i) =>
+    `<span class="tag removable">${esc(u)}<button type="button" data-i="${i}" aria-label="${esc(u)}を外す">×</button></span>`).join('')
+    || '<span class="muted">まだありません。下のボタンか入力欄から追加してください。</span>';
+  $('t-useQuick').innerHTML = USE_QUICK.filter(q => !use.includes(q))
+    .map(q => `<button type="button" class="chip" data-q="${esc(q)}">＋ ${esc(q)}</button>`).join('');
+}
+function readToday() {
+  const t = state.today;
+  t.absent = [...$('t-eaters').querySelectorAll('.chip[aria-pressed="false"]')].map(c => c.dataset.id);
+  t.cond = getChips('cond', true);
+  t.budget = getChips('budget', false) || '';
+  t.main = getChips('main', false) || '決めていない';
+  t.mainOther = $('t-mainOther').value.trim();
+  t.note = $('t-note').value.trim();
+  t.sample = false;
+  state.easy = {
+    time: getChips('time', false) || '', tools: getChips('tools', true), knife: getChips('knife', false) || '',
+    easy: getChips('easy', true), dishes: getChips('dishes', false) || ''
+  };
+}
+const eaters = () => state.members.filter(m => !state.today.absent.includes(m.id));
+
+function buildFull(extra) {
+  const t = state.today, ez = state.easy;
+  const L = ['今日の夕飯の献立を考えてください。', '', familyText(eaters()), '', '【今日の条件】'];
+  if (t.cond.length) L.push(`・体調・気分：${t.cond.join('、')}（これに合う料理にしてください）`);
+  if (t.budget) L.push(`・買い足す分の予算：${t.budget}${t.budget.includes('円') ? '（家にある食材の分は含まない）' : ''}`);
+  const main = [t.main !== '決めていない' ? t.main : '', t.mainOther].filter(Boolean).join('／');
+  if (main) L.push(`・メインの食材：${main}（必ずこれを主菜に使う）`);
+  if (t.use.length) L.push(`・使い切りたい食材：${t.use.join('、')}（できるだけ全部使い切る）`);
+  if (t.note) L.push(`・ひとこと：${t.note}`);
+  if (L[L.length - 1] === '【今日の条件】') L.push('・特になし');
+  L.push('', '【わが家の「簡単」の基準】');
+  if (ez.time) L.push(`・調理時間：全部の品を合わせて${ez.time}以内`);
+  if (ez.tools.length) L.push(`・使える道具：${ez.tools.join('、')}`);
+  if (ez.knife) L.push(`・包丁：${ez.knife}`);
+  ez.easy.forEach(x => L.push(`・${x}`));
+  if (ez.dishes) L.push(`・品数：${ez.dishes}`);
+  if (state.history.length) {
+    L.push('', '【最近の献立と感想】（同じ献立は避け、「ちょっと大変だった」ものより簡単にしてください）');
+    state.history.slice(0, 5).forEach(h => L.push(`・${h.date} ${h.title}${h.rating ? '：' + h.rating : ''}`));
+  }
+  if (extra) L.push('', extra);
+  L.push('', '【答え方】日本語で、#や*などの記号の飾りは使わずに、次の形で書いてください。',
+    '1行目：「献立：」に続けて料理名を「／」で区切って並べる',
+    '【この献立にした理由】ひとことで',
+    '【材料】上の人数分の分量。「家にありそうなもの」と「買い足すもの」に分けて、1つずつ「・」で始める。買い足す分のおおよその金額も',
+    '【作り方】全部の品を並行して作る順番で、「1.」「2.」と番号をつけて短く',
+    '【家族それぞれへの工夫】量・取り分け・やわらかさなどを「・」で');
+  if (t.use.length) L.push('【使い切りたい食材の使いどころ】「・」で');
+  return L.join('\n');
+}
+
+$('t-eaters').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+});
+$('view-today').addEventListener('click', e => {
+  if (!e.target.closest('.chip')) return;
+  readToday(); save(); $('todaySample').hidden = true; $('makeErr').hidden = true;
+});
+$('view-today').addEventListener('input', e => {
+  if (e.target.id === 't-useInput') return;
+  readToday(); save(); $('todaySample').hidden = true;
+});
+function addUse(text) {
+  text = text.trim();
+  if (!text || state.today.use.includes(text)) return;
+  state.today.use.push(text); state.today.sample = false; $('todaySample').hidden = true;
+  save(); renderUse();
+}
+$('t-useQuick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) addUse(b.dataset.q); });
+$('t-useAdd').addEventListener('click', () => { addUse($('t-useInput').value); $('t-useInput').value = ''; $('t-useInput').focus(); });
+$('t-useInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('t-useAdd').click(); }
+});
+$('t-useList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  state.today.use.splice(Number(b.dataset.i), 1); state.today.sample = false;
+  save(); renderUse();
+});
+$('resetToday').addEventListener('click', () => {
+  state.today = clone(EMPTY_TODAY); save(); renderToday(); toast('今日の条件を空にしました');
+});
+
+/* ---------- 3. menu ---------- */
+let sampleFn = null;      // Claude, when this viewer can use it
+let sampleChecked = false;
+let ctl = null;
+let menuPrompt = '';      // the prompt behind what the menu view shows
+let currentEntry = null;  // the history entry for the menu on screen
+
+if (window.claude && claude.use) {
+  claude.use('sample').then(s => { sampleFn = s; sampleChecked = true; renderMenuMode(); }, () => { sampleChecked = true; renderMenuMode(); });
+} else { sampleChecked = true; }
+
+function todayLabel() { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}`; }
+
+$('makeBtn').addEventListener('click', () => {
+  readToday(); save();
+  if (!eaters().length) { $('makeErr').hidden = false; return; }
+  menuPrompt = buildFull();
+  location.hash = 'menu';
+  if (location.hash === '#menu') showView();
+  if (sampleFn) generate(false);
+});
+$('m-again').addEventListener('click', () => {
+  if (!menuPrompt) return;
+  const prev = currentEntry ? `【お願い】さっきの「${currentEntry.title}」とは違う献立にしてください。` : '';
+  generate(true, prev);
+});
+$('m-stop').addEventListener('click', () => ctl?.abort());
+
+function renderMenuMode() {
+  const has = !!menuPrompt;
+  $('m-empty').hidden = has;
+  $('m-ai').hidden = !has || !sampleFn;
+  $('m-copy').hidden = !has;
+  $('fullPrompt').textContent = menuPrompt;
+  $('m-copy').open = has && !sampleFn && sampleChecked;
+  $('m-copySummary').textContent = sampleFn ? 'ChatGPTで聞く' : 'ChatGPTで献立を出す';
+  $('m-copyNote').textContent = sampleFn
+    ? 'ボタンを押すと、今日の条件が入った状態でChatGPTが開きます。'
+    : 'この画面ではAIを直接呼べないため、ChatGPTで献立を出します。ボタンを押すと、今日の条件が入った状態でChatGPTが開きます。';
+  const q = encodeURIComponent(menuPrompt || '');
+  $('openGpt').href = has ? 'https://chatgpt.com/?q=' + q : 'https://chatgpt.com/';
+  $('openClaude').href = has ? 'https://claude.ai/new?q=' + q : 'https://claude.ai/new';
+  const t = state.today;
+  const tags = [`食べる人：${eaters().map(m => m.name).join('・') || 'なし'}`, ...t.cond,
+    t.budget, t.main !== '決めていない' ? `メイン：${t.main}` : '', t.mainOther,
+    t.use.length ? `使い切り：${t.use.join('・')}` : ''].filter(Boolean);
+  $('m-conds').innerHTML = has ? tags.map(x => `<span class="tag">${esc(x)}</span>`).join('') : '';
+  renderHistory();
+}
+
+async function generate(fresh, extra) {
+  if (!sampleFn) return;
+  ctl?.abort();
+  ctl = new AbortController();
+  const prompt = extra ? buildFull(extra) : menuPrompt;
+  $('m-ai').hidden = false;
+  $('m-error').hidden = true;
+  $('m-rate').hidden = true;
+  $('m-stop').hidden = false;
+  $('m-again').disabled = true;
+  $('m-result').innerHTML = '<div class="thinking"><span class="dot"></span>献立を考えています。30秒〜1分ほどかかります。</div>';
+  try {
+    const opts = { signal: ctl.signal, onText: ({ text }) => renderResult(text) };
+    if (fresh) opts.cache = false;
+    const { text, truncated } = await sampleFn(prompt, opts);
+    renderResult(text);
+    recordMenu(text);
+    if (truncated) showError('答えが途中で切れました。品数を減らすなど、条件を少しゆるめてもう一度お試しください。');
+  } catch (e) {
+    if (e.text) renderResult(e.text); else if (e.code !== 'cancelled') $('m-result').innerHTML = '';
+    if (e.code === 'cancelled') { if (!e.text) $('m-result').innerHTML = '<p class="muted">止めました。</p>'; }
+    else if (['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)) {
+      sampleFn = null; $('m-ai').hidden = true; renderMenuMode(); $('m-copy').open = true;
+      toast('AIを直接使えないため、文章をコピーして使う方法に切り替えました');
+    }
+    else if (e.code === 'rate_limited') showError('いまはAIが混み合っているか、使える回数の上限に達しています。少し時間をおいてから「別の献立にする」を押してください。');
+    else if (e.code === 'session_expired') showError('Claudeへのログインが切れています。ログインし直してからもう一度お試しください。');
+    else if (e.code === 'refused' || e.code === 'empty_completion') showError('この条件では献立を出せませんでした。条件を少し変えてもう一度お試しください。');
+    else showError('うまくつながりませんでした。「別の献立にする」を押してもう一度お試しください。');
+  } finally {
+    $('m-stop').hidden = true;
+    $('m-again').disabled = false;
+  }
+}
+function showError(msg) { $('m-error').textContent = msg; $('m-error').hidden = false; }
+
+function renderResult(text) {
+  const box = $('m-result');
+  box.innerHTML = '';
+  let list = null;
+  text.split('\n').forEach(raw => {
+    const line = raw.replace(/^#+\s*/, '').replace(/\*\*/g, '').trim();
+    if (!line) { list = null; return; }
+    let el;
+    if (/^献立[:：]/.test(line)) {
+      el = document.createElement('div'); el.className = 'dish-title'; el.textContent = line.replace(/^献立[:：]\s*/, ''); list = null;
+    } else if (/^【.+】/.test(line)) {
+      const m = line.match(/^【(.+?)】\s*(.*)$/);
+      el = document.createElement('h3'); el.textContent = m[1]; box.append(el); list = null;
+      if (!m[2]) return;
+      el = document.createElement('p'); el.textContent = m[2];
+    } else if (/^([・\-•]|\d+[.．、)])\s*/.test(line)) {
+      const ordered = /^\d/.test(line);
+      if (!list || list.tagName !== (ordered ? 'OL' : 'UL')) { list = document.createElement(ordered ? 'ol' : 'ul'); box.append(list); }
+      const li = document.createElement('li'); li.textContent = line.replace(/^([・\-•]|\d+[.．、)])\s*/, ''); list.append(li);
+      return;
+    } else {
+      el = document.createElement('p'); el.textContent = line; list = null;
+    }
+    box.append(el);
+  });
+}
+
+function recordMenu(text) {
+  const m = text.match(/献立[:：]\s*(.+)/);
+  const title = (m ? m[1] : text.split('\n')[0]).replace(/\*\*/g, '').trim().slice(0, 60);
+  currentEntry = { date: todayLabel(), title, rating: '' };
+  state.history.unshift(currentEntry);
+  state.history = state.history.slice(0, 20);
+  save();
+  setChips('rating', '', false);
+  $('m-rate').hidden = false;
+  renderHistory();
+}
+document.querySelector('[data-single="rating"]').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b || !currentEntry) return;
+  currentEntry.rating = b.dataset.v; save(); renderHistory(); toast('ありがとうございます。次からの献立の参考にします');
+});
+function renderHistory() {
+  const h = state.history.slice(0, 10);
+  $('m-historyBox').hidden = !h.length;
+  $('m-history').innerHTML = h.map(x => `<li><span>${esc(x.date)} ${esc(x.title)}</span><span class="r">${esc(x.rating || '感想なし')}</span></li>`).join('');
+}
+
+function quietCopy() {
+  try { navigator.clipboard?.writeText(menuPrompt).catch(() => {}); } catch (e) {}
+}
+$('openGpt').addEventListener('click', quietCopy);
+$('openClaude').addEventListener('click', quietCopy);
+$('copyFull').addEventListener('click', () => copyFrom($('fullPrompt'), 'コピーしました。AIの入力欄に貼ってください'));
+
+/* ---------- feedback ---------- */
+function buildFeedback() {
+  const L = ['【こんだてノート お試しの感想】'];
+  L.push(`使いやすさ：${getChips('fbEase', false) || '（未選択）'}`);
+  const good = getChips('fbGood', true);
+  if (good.length) L.push(`良かったところ：${good.join('、')}`);
+  const tr = $('fb-trouble').value.trim(), wish = $('fb-wish').value.trim();
+  if (tr) L.push(`困ったところ：${tr}`);
+  if (wish) L.push(`ほしい機能：${wish}`);
+  if ($('fb-family').checked && state.members.length) {
+    const ms = state.members;
+    L.push(`家族：${ms.length}人（${ms.map(m => ageOf(m.age)[1].replace(/（.*）/, '')).join('・')}）`);
+  }
+  if ($('fb-history').checked && state.history.length) {
+    L.push('作った献立：');
+    state.history.slice(0, 5).forEach(h => L.push(`・${h.date} ${h.title}：${h.rating || '感想なし'}`));
+  }
+  return L.join('\n');
+}
+function renderFeedback() { $('fb-text').textContent = buildFeedback(); }
+$('view-feedback').addEventListener('click', () => setTimeout(renderFeedback));
+$('view-feedback').addEventListener('input', renderFeedback);
+$('view-feedback').addEventListener('change', renderFeedback);
+$('fb-copy').addEventListener('click', () => copyFrom($('fb-text'), 'コピーしました。LINEやメールに貼って送ってください'));
+
+/* ---------- wipe ---------- */
+$('wipeBox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'wipeAsk') {
+    $('wipeBox').innerHTML = `<p class="error">家族の登録、今日の条件、献立の記録がすべて消えます。元に戻せません。</p>
+      <div class="row-btns" style="justify-content:center"><button type="button" class="btn" id="wipeNo">やめる</button><button type="button" class="btn danger" id="wipeYes">すべて消す</button></div>`;
+  } else {
+    if (b.id === 'wipeYes') {
+      try { localStorage.removeItem(KEY); } catch (err) {}
+      state = freshState(); menuPrompt = ''; currentEntry = null;
+      location.hash = 'family'; showView(); toast('保存した内容を消しました');
+    }
+    $('wipeBox').innerHTML = '<button type="button" class="btn link" id="wipeAsk">この端末に保存した内容をすべて消す</button>';
+  }
+});
+
+/* ---------- shared ---------- */
+function copyFrom(el, okMsg) {
+  const text = el.textContent;
+  const fallback = () => {
+    const r = document.createRange(); r.selectNodeContents(el);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    toast('選択しました。長押しまたはCtrl+Cでコピーしてください');
+  };
+  try { navigator.clipboard.writeText(text).then(() => toast(okMsg), fallback); } catch (e) { fallback(); }
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2800);
+}
+
+/* ---------- views ---------- */
+const VIEWS = ['family', 'today', 'menu', 'feedback'];
+function showView() {
+  const h = location.hash.slice(1);
+  const hasOwn = state.members.some(m => !m.sample);
+  const view = VIEWS.includes(h) ? h : (state.welcomed && hasOwn ? 'today' : 'family');
+  VIEWS.forEach(v => { $('view-' + v).hidden = v !== view; });
+  document.querySelectorAll('.steps li[data-step]').forEach(li =>
+    li.dataset.step === view ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current'));
+  if (view === 'family') renderFamily();
+  if (view === 'today') renderToday();
+  if (view === 'menu') renderMenuMode();
+  if (view === 'feedback') renderFeedback();
+  window.scrollTo(0, 0);
+}
+addEventListener('hashchange', showView);
+showView();
+</script>
+
+</body>
+</html>
